@@ -1,0 +1,191 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>FAROL — Gestão de Veículos</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=DM+Mono:wght@300;400;500&display=swap" rel="stylesheet">
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/Sortable/1.15.0/Sortable.min.js"></script>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+
+<!-- LOGIN SCREEN -->
+<div id="loginScreen" class="screen active">
+  <div class="login-bg">
+    <div class="login-grid"></div>
+  </div>
+  <div class="login-card">
+    <div class="login-logo">
+      <span class="logo-icon">⬡</span>
+      <span class="logo-text">FAROL</span>
+    </div>
+    <h1 class="login-title">Acesso ao Sistema</h1>
+    <p class="login-sub">Insira suas credenciais para continuar</p>
+    <div class="form-group">
+      <label>Usuário</label>
+      <input type="text" id="loginUser" placeholder="seu.usuario" autocomplete="off" />
+    </div>
+    <div class="form-group">
+      <label>Senha</label>
+      <input type="password" id="loginPass" placeholder="••••••••" />
+    </div>
+    <div id="loginError" class="error-msg hidden">Usuário ou senha inválidos.</div>
+    <button class="btn-primary" onclick="doLogin()">Entrar</button>
+  </div>
+</div>
+
+<!-- MAIN APP -->
+<div id="appScreen" class="screen">
+  <!-- Sidebar -->
+  <aside class="sidebar">
+    <div class="sidebar-logo">
+      <div class="logo-content">
+        <span class="logo-icon">⬡</span>
+        <span class="logo-text">FAROL</span>
+      </div>
+      <button id="toggleSidebar" class="btn-toggle-sidebar" title="Recolher Menu">☰</button>
+    </div>
+    <nav class="sidebar-nav">
+      <a href="#" class="nav-item active" data-view="dashboard" onclick="switchView('dashboard')">
+        <span class="nav-icon">◈</span> Dashboard
+      </a>
+      <a href="#" class="nav-item" data-view="vehicles" onclick="switchView('vehicles')">
+        <span class="nav-icon">◉</span> Veículos
+      </a>
+      <a href="#" class="nav-item admin-only" data-view="import" onclick="switchView('import')">
+        <span class="nav-icon">◎</span> Importar Planilha
+      </a>
+      <a href="#" class="nav-item admin-only" data-view="manage" onclick="switchView('manage')">
+        <span class="nav-icon">◐</span> Gerenciar
+      </a>
+      <a href="#" class="nav-item admin-only" data-view="columns" onclick="switchView('columns')">
+        <span class="nav-icon">◑</span> Colunas
+      </a>
+    </nav>
+    <div class="sidebar-footer">
+      <div class="user-badge">
+        <span id="sidebarUserRole" class="role-chip">USER</span>
+        <span id="sidebarUserName">Usuário</span>
+      </div>
+      <button class="btn-logout" onclick="doLogout()">Sair</button>
+    </div>
+  </aside>
+
+  <!-- Main content -->
+  <main class="main-content">
+    <!-- DASHBOARD VIEW -->
+    <div id="view-dashboard" class="view active">
+      <div class="page-header">
+        <h2>Dashboard</h2>
+        <p>Visão geral dos veículos cadastrados</p>
+      </div>
+      <div class="stats-grid" id="dashboardStats">
+        <!-- Stats will be rendered here -->
+      </div>
+      <div class="recent-section">
+        <h3>Últimos registros</h3>
+        <div id="recentTable" class="table-wrap"></div>
+      </div>
+    </div>
+
+    <!-- VEHICLES VIEW -->
+    <div id="view-vehicles" class="view">
+      <div class="page-header">
+        <div style="display:flex; justify-content: space-between; align-items: flex-end;">
+          <div>
+            <h2>Consulta de Veículos</h2>
+            <p>Pesquise por placa ou visualize todos os registros</p>
+          </div>
+          <button class="btn-secondary" onclick="printFilteredData()" style="width: auto; margin-bottom: 4px;">
+            <span>⎙</span> Imprimir Filtrados
+          </button>
+        </div>
+      </div>
+      <div class="search-bar">
+        <input type="text" id="searchInput" placeholder="Buscar por placa, tipo, oficina..." oninput="filterVehicles()" />
+        <button class="btn-clear" onclick="clearSearch()">✕</button>
+      </div>
+      <div id="vehiclesTable" class="table-wrap"></div>
+    </div>
+
+    <!-- IMPORT VIEW (Admin) -->
+    <div id="view-import" class="view">
+      <div class="page-header">
+        <h2>Importar Planilha</h2>
+        <p>Carregue um arquivo .xlsx para substituir ou adicionar dados</p>
+      </div>
+      <div class="import-zone" id="importZone" onclick="document.getElementById('fileInput').click()" ondragover="onDragOver(event)" ondrop="onDrop(event)">
+        <div class="import-icon">⬡</div>
+        <p>Arraste um arquivo <strong>.xlsx</strong> aqui ou clique para selecionar</p>
+        <span class="import-hint">Colunas esperadas: Placa, Manutenção, Oficina, Status, Data abertura atendimento (check-in)</span>
+        <input type="file" id="fileInput" accept=".xlsx,.xls" style="display:none" onchange="handleFileImport(event)" />
+      </div>
+      <div id="importPreview" class="import-preview hidden"></div>
+      <div id="importActions" class="import-actions hidden">
+        <button class="btn-primary" onclick="confirmImport('replace')">Substituir dados existentes</button>
+        <button class="btn-secondary" onclick="confirmImport('append')">Adicionar aos dados existentes</button>
+      </div>
+    </div>
+
+    <!-- MANAGE VIEW (Admin) -->
+    <div id="view-manage" class="view">
+      <div class="page-header">
+        <h2>Gerenciar Registros</h2>
+        <p>Adicione, edite ou remova entradas</p>
+      </div>
+      <div class="manage-bar">
+        <button class="btn-primary" onclick="openAddModal()">+ Novo Veículo</button>
+      </div>
+      <div id="manageTable" class="table-wrap"></div>
+    </div>
+
+    <!-- COLUMNS VIEW (Admin) -->
+    <div id="view-columns" class="view">
+      <div class="page-header">
+        <h2>Configurar Colunas</h2>
+        <p>Arraste para reordenar ou clique para ativar/desativar</p>
+      </div>
+      <div class="columns-grid" id="columnsGrid"></div>
+      <button class="btn-primary" style="margin-top:24px" onclick="saveColumnsConfig()">Salvar Configuração</button>
+    </div>
+  </main>
+</div>
+
+<!-- ADD/EDIT MODAL -->
+<div id="modal" class="modal-overlay hidden">
+  <div class="modal-box">
+    <div class="modal-header">
+      <h3 id="modalTitle">Novo Veículo</h3>
+      <button class="modal-close" onclick="closeModal()">✕</button>
+    </div>
+    <div id="modalBody" class="modal-body"></div>
+    <div class="modal-footer">
+      <button class="btn-secondary" onclick="closeModal()">Cancelar</button>
+      <button class="btn-primary" onclick="saveRecord()">Salvar</button>
+    </div>
+  </div>
+</div>
+
+<!-- CONFIRM MODAL -->
+<div id="confirmModal" class="modal-overlay hidden">
+  <div class="modal-box modal-sm">
+    <div class="modal-header">
+      <h3>Confirmar exclusão</h3>
+    </div>
+    <p style="padding:0 24px 16px;color:var(--text-muted)">Esta ação não pode ser desfeita. Deseja remover o veículo?</p>
+    <div class="modal-footer">
+      <button class="btn-secondary" onclick="closeConfirm()">Cancelar</button>
+      <button class="btn-danger" onclick="executeDelete()">Remover</button>
+    </div>
+  </div>
+</div>
+
+<!-- TOAST -->
+<div id="toast" class="toast hidden"></div>
+
+<script src="app.js"></script>
+</body>
+</html>
